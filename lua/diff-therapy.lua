@@ -128,30 +128,99 @@ M.get_contents = function(lines)
     base = Contents:new(modes.BASE),
   }
 
+  local ours_lines = contents.ours.lines
+  local theirs_lines = contents.theirs.lines
+  local base_lines = contents.base.lines
+  local ours_hunks = contents.ours.hunks
+  local theirs_hunks = contents.theirs.hunks
+  local base_hunks = contents.base.hunks
+
+  local ours_n, theirs_n, base_n = 0, 0, 0
+  local ours_hl, theirs_hl, base_hl
+  local ours_hn, theirs_hn, base_hn = 0, 0, 0
+
+  local byte = string.byte
+  local sub = string.sub
+  local ALL, OURS, THEIRS, BASE = modes.ALL, modes.OURS, modes.THEIRS, modes.BASE
+
   for _, line in ipairs(lines) do
-    if string.find(line, markers.ours) then
+    local b0 = byte(line, 1)
+
+    if b0 == 60 and sub(line, 1, 8) == "<<<<<<< " then
       -- Starting new diff
       hunk = hunk + 1
-      mode = modes.OURS
-    elseif string.find(line, markers.base) then
-      mode = modes.BASE
-    elseif string.find(line, markers.delimiter) then
-      mode = modes.THEIRS
-    elseif string.find(line, markers.theirs) then
+      mode = OURS
+      ours_hl, theirs_hl, base_hl = nil, nil, nil
+    elseif b0 == 124 and sub(line, 1, 8) == "||||||| " then
+      mode = BASE
+    elseif b0 == 61 and line == "=======" then
+      mode = THEIRS
+    elseif b0 == 62 and sub(line, 1, 8) == ">>>>>>> " then
       -- Ending the diff, so next line is good
       hunk = hunk + 1
-      mode = modes.ALL
+      mode = ALL
+      ours_hl, theirs_hl, base_hl = nil, nil, nil
     else
-      if mode == modes.ALL then
-        contents.ours:insert(mode, hunk, line)
-        contents.theirs:insert(mode, hunk, line)
-        contents.base:insert(mode, hunk, line)
-      elseif mode == modes.OURS then
-        contents.ours:insert(mode, hunk, line)
-      elseif mode == modes.THEIRS then
-        contents.theirs:insert(mode, hunk, line)
-      elseif mode == modes.BASE then
-        contents.base:insert(mode, hunk, line)
+      if mode == ALL then
+        if not ours_hl then
+          ours_hl = {}
+          ours_hunks[hunk] = { lines = ours_hl, mode = mode }
+          ours_hn = 0
+        end
+        ours_hn = ours_hn + 1
+        ours_hl[ours_hn] = line
+        ours_n = ours_n + 1
+        ours_lines[ours_n] = line
+
+        if not theirs_hl then
+          theirs_hl = {}
+          theirs_hunks[hunk] = { lines = theirs_hl, mode = mode }
+          theirs_hn = 0
+        end
+        theirs_hn = theirs_hn + 1
+        theirs_hl[theirs_hn] = line
+        theirs_n = theirs_n + 1
+        theirs_lines[theirs_n] = line
+
+        if not base_hl then
+          base_hl = {}
+          base_hunks[hunk] = { lines = base_hl, mode = mode }
+          base_hn = 0
+        end
+        base_hn = base_hn + 1
+        base_hl[base_hn] = line
+        base_n = base_n + 1
+        base_lines[base_n] = line
+      elseif mode == OURS then
+        if not ours_hl then
+          ours_hl = {}
+          ours_hunks[hunk] = { lines = ours_hl, mode = mode }
+          ours_hn = 0
+        end
+        ours_hn = ours_hn + 1
+        ours_hl[ours_hn] = line
+        ours_n = ours_n + 1
+        ours_lines[ours_n] = line
+      elseif mode == THEIRS then
+        if not theirs_hl then
+          theirs_hl = {}
+          theirs_hunks[hunk] = { lines = theirs_hl, mode = mode }
+          theirs_hn = 0
+        end
+        theirs_hn = theirs_hn + 1
+        theirs_hl[theirs_hn] = line
+        theirs_n = theirs_n + 1
+        theirs_lines[theirs_n] = line
+      elseif mode == BASE then
+        if not base_hl then
+          base_hl = {}
+          base_hunks[hunk] = { lines = base_hl, mode = mode }
+          base_hn = 0
+        end
+        base_hn = base_hn + 1
+        base_hl[base_hn] = line
+        base_n = base_n + 1
+        base_lines[base_n] = line
       else
         error "Unknown mode?"
       end
